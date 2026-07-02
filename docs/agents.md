@@ -107,7 +107,14 @@ Current archive paths:
 
 ```text
 YouTube: <youtube_dir>/<label>/.download-archive.txt
-Podcast: <podcast_dir>/{{podcast_title}}/archive.json
+Podcast: <podcast_dir>/<label>/archive.json
+```
+
+Current sync log paths:
+
+```text
+YouTube: <youtube_dir>/<label>/sync.log
+Podcast: <podcast_dir>/<label>/sync.log
 ```
 
 ## Podcast Support

@@ -60,7 +60,6 @@ youtube_dir default: ~/Videos/YouTube
 podcast_dir default: ~/Music/Podcasts
 config dir default: ~/.config/archivist
 config file: <config dir>/config.toml
-logs dir: <config dir>/logs
 ```
 
 `ARCHIVIST_CONFIG_DIR` overrides the config directory. The global `--config-file` CLI option overrides the config file path for a run.
@@ -113,6 +112,12 @@ The archive file for a YouTube target is:
 <youtube_dir>/<label>/.download-archive.txt
 ```
 
+The latest sync log for a YouTube target is:
+
+```text
+<youtube_dir>/<label>/sync.log
+```
+
 Targets can store one or more URLs. Sync passes all stored YouTube URLs to one yt-dlp invocation sharing the same archive file. When adding a YouTube URL ending in `/playlists`, Archivist can add the base URL to the target URL list as well.
 
 ## podcast-dl Integration
@@ -131,13 +136,19 @@ It provides:
 Podcast output is rooted at:
 
 ```text
-<podcast_dir>/{{podcast_title}}
+<podcast_dir>/<label>
 ```
 
-The podcast archive template is:
+The podcast archive file is:
 
 ```text
-<podcast_dir>/{{podcast_title}}/archive.json
+<podcast_dir>/<label>/archive.json
+```
+
+The latest sync log for a podcast target is:
+
+```text
+<podcast_dir>/<label>/sync.log
 ```
 
 ## CLI Behavior

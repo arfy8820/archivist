@@ -1,6 +1,4 @@
-use crate::types::Config;
-use crate::util::sanitize_label;
-use chrono::Local;
+use crate::types::{Config, SourceType};
 use std::env;
 use std::path::{Path, PathBuf};
 
@@ -17,10 +15,6 @@ pub fn config_file() -> PathBuf {
     config_directory().join("config.toml")
 }
 
-pub fn logs_directory() -> PathBuf {
-    config_directory().join("logs")
-}
-
 pub fn youtube_archive_file(config: &Config, label: &str) -> PathBuf {
     Path::new(&config.youtube_dir)
         .join(label)
@@ -33,16 +27,48 @@ pub fn podcast_archive_file(config: &Config, label: &str) -> PathBuf {
         .join("archive.json")
 }
 
-pub fn sync_log_file(label: &str) -> PathBuf {
-    logs_directory().join(format!(
-        "sync-{}-{}.log",
-        sanitize_label(label),
-        Local::now().format("%Y%m%d-%H%M%S")
-    ))
+pub fn sync_log_file(config: &Config, label: &str, source_type: SourceType) -> PathBuf {
+    let archive_file = match source_type {
+        SourceType::YouTube => youtube_archive_file(config, label),
+        SourceType::Podcast => podcast_archive_file(config, label),
+    };
+
+    archive_file.with_file_name("sync.log")
 }
 
 fn user_home_directory() -> PathBuf {
     env::home_dir()
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn youtube_sync_log_sits_alongside_archive() {
+        let config = Config {
+            youtube_dir: "/tmp/youtube".to_string(),
+            ..Config::default()
+        };
+
+        assert_eq!(
+            sync_log_file(&config, "example", SourceType::YouTube),
+            Path::new("/tmp/youtube").join("example").join("sync.log")
+        );
+    }
+
+    #[test]
+    fn podcast_sync_log_sits_alongside_archive() {
+        let config = Config {
+            podcast_dir: "/tmp/podcasts".to_string(),
+            ..Config::default()
+        };
+
+        assert_eq!(
+            sync_log_file(&config, "example", SourceType::Podcast),
+            Path::new("/tmp/podcasts").join("example").join("sync.log")
+        );
+    }
 }

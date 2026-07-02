@@ -173,18 +173,19 @@ If a target has `subdir = true`, YouTube `--paths` points at `<youtube_dir>/<tar
 Podcast sync runs:
 
 ```text
-deno x podcast-dl --url <url> --out-dir <podcast_dir>/{{podcast_title}} --threads 3 --episode-template <template> --archive <podcast_dir>/{{podcast_title}}/archive.json --include-meta --include-episode-meta
+deno x podcast-dl --url <url> --out-dir <podcast_dir>/<label> --threads 3 --episode-template <template> --archive <podcast_dir>/<label>/archive.json --include-meta --include-episode-meta
 ```
 
-For podcast targets, `--output` overrides only the episode filename template. The podcast directory remains `{{podcast_title}}` under `podcast_dir`.
+For podcast targets, `--output` overrides only the episode filename template. Archivist stores podcast downloads, archive state, and the latest sync log under `<podcast_dir>/<label>`.
 
-Sync logs are written to:
+The latest sync log for each target is written beside that target's archive file:
 
 ```text
-~/.config/archivist/logs/sync-<label>-<timestamp>.log
+<youtube_dir>/<label>/sync.log
+<podcast_dir>/<label>/sync.log
 ```
 
-During sync, downloader stdout and stderr are streamed into the log file as the subprocess runs. The terminal still shows the per-target summary after the subprocess exits.
+Each sync replaces the previous `sync.log` for that target. During sync, downloader stdout and stderr are streamed into the log file as the subprocess runs. The terminal still shows the per-target summary after the subprocess exits.
 
 ## F# vs Rust Approach
 

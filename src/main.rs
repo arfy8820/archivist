@@ -13,9 +13,7 @@ use config::{
     save_config, set_config_property, show_config_property,
 };
 use input::{confirm_no_default, prompt_required, prompt_with_initial};
-use paths::{
-    config_file, logs_directory, podcast_archive_file, sync_log_file, youtube_archive_file,
-};
+use paths::{config_file, podcast_archive_file, sync_log_file, youtube_archive_file};
 use process::{run_process, run_process_with_log};
 use std::env;
 use std::fs;
@@ -51,7 +49,11 @@ struct Cli {
         help = "Print supported command output as JSON"
     )]
     json: bool,
-    #[arg(short = 'v', long = "verbose", help = "Show informational command logging")]
+    #[arg(
+        short = 'v',
+        long = "verbose",
+        help = "Show informational command logging"
+    )]
     verbose: bool,
     #[arg(long, help = "Print the Archivist version")]
     version: bool,
@@ -590,7 +592,7 @@ fn handle_sync(cli: &Cli, config: &Config, args: SyncArgs) -> i32 {
         let command_line = format_command(executable, &command_args);
         println!("Syncing '{name}'...");
         log_info(cli.verbose, &format!("Running: {command_line}"));
-        let log_path = sync_log_file(&name);
+        let log_path = sync_log_file(config, &name, target.source_type());
         let result = run_process_with_log(executable, &command_args, &log_path, &command_line);
 
         match &result {
@@ -798,10 +800,10 @@ fn ensure_sync_directories(config: &Config) -> Result<(), String> {
             config.youtube_dir
         )
     })?;
-    fs::create_dir_all(logs_directory()).map_err(|error| {
+    fs::create_dir_all(&config.podcast_dir).map_err(|error| {
         format!(
-            "Failed to create log directory '{}': {error}",
-            logs_directory().display()
+            "Failed to create directories under '{}': {error}",
+            config.podcast_dir
         )
     })?;
     Ok(())
