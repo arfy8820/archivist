@@ -8,3 +8,5 @@ obj/
 docs/update_notes.txt
 resume*
 target/
+.zig-cache/
+zig-out/

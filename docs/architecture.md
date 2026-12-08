@@ -2,31 +2,16 @@
 
 ## Current Shape
 
-Archivist is currently one Rust binary crate split into focused modules:
-
-```text
-Cargo.toml
-src/main.rs         CLI parser, prompts, rendering, and command handlers
-src/input.rs        Interactive input with readline editing and stdin fallback
-src/types.rs        Domain model and defaults
-src/config.rs       TOML config loading, saving, and config command helpers
-src/yt_dlp.rs       yt-dlp probing, playlist URL expansion, and sync arguments
-src/podcast_dl.rs   podcast-dl probing and sync arguments
-src/process.rs      Subprocess execution and streamed log writing
-src/paths.rs        Config, archive, and log path helpers
-src/util.rs         Small formatting and label helpers
-```
-
-The project uses `clap` for CLI parsing, `rustyline` for editable interactive prompts, `serde` for serialization, `toml` for config persistence, `serde_json` for JSON output and yt-dlp probe parsing, and `std::process::Command` for external tools. Unit tests live beside the config, downloader, and process helpers they cover.
+Archivist builds as one Zig executable. The CLI parser, configuration store, downloader integration, process runner, and prompt handling live in separate modules. The Zig standard library handles JSON and subprocess I/O. The vendored tomlc17 library parses TOML and libedit or Readline provides terminal editing where enabled.
 
 ## Implemented Data Flow
 
 ```text
 CLI argv
-    -> clap parser
+    -> CLI parser
     -> run
         -> resolve config path
-        -> load_config
+        -> load TOML config
         -> command handler
             -> optional config write
             -> optional external process call
@@ -34,16 +19,16 @@ CLI argv
     -> exit code
 ```
 
-`src/main.rs` owns command handling, prompts, and console rendering. Domain types, config persistence, process execution, paths, and downloader argument construction live in separate modules.
+`src/main.zig` owns command handling, prompts, and console rendering. Domain types, config persistence, process execution, paths, and downloader argument construction live in separate modules.
 
 ## Domain Model
 
-The Rust domain model defines:
+The core types include
 
-* `SourceType` with `YouTube` and `Podcast`.
+* `Source` with `youtube` and `podcast`.
 * `Target`, keyed by target name, including `urls`, `source`, boolean `subdir`, and `output_template`.
 * `Config`, including YouTube and podcast roots, default templates, targets, and optional TOML option blocks.
-* `ProcessResult` for external process outcomes.
+* `process.Result` for external process outcomes.
 
 Source inference is intentionally simple:
 
@@ -66,7 +51,7 @@ config file: <config dir>/config.toml
 
 ## Config Store
 
-Config is loaded and saved as TOML.
+Config is loaded and saved as TOML with the same schema as the Rust version. Writes replace the config atomically, and targets are written in label order.
 
 Current config fields:
 
@@ -86,17 +71,7 @@ subdir = true
 
 ## Process Runner
 
-External process execution returns:
-
-```rust
-struct ProcessResult {
-    exit_code: i32,
-    stdout: String,
-    stderr: String,
-}
-```
-
-Sync redirects stdout and stderr into the per-target log file as the subprocess runs, waits synchronously, and then reports the same end-of-run summary to the terminal. It does not currently support cancellation, terminal progress streaming, or environment customization.
+The process runner returns an exit code and captured stdout and stderr. During sync it reads both child streams concurrently and flushes their labeled chunks to the target log as they arrive. It adds an exit code after the child finishes, then the command handler prints the per-target summary.
 
 ## yt-dlp Integration
 
@@ -172,44 +147,23 @@ Implemented global options:
 ```text
 --config-file, -c
 --json, -j
---quiet
---version, -v
+--verbose, -v
+--version
 ```
 
-JSON output is implemented for `list`, `config show`, and `probe`. `info` prints raw downloader output. Human-readable `list` output starts with the configured default templates. `config edit` opens the config without parsing it first, so it can be used to repair invalid TOML. Sync still prints human-readable process status and streams subprocess output to process logs.
+JSON output is available for `list`, `config show`, `probe`, and `--version`. `info` prints raw downloader output. Human-readable `list` output starts with the configured default templates. `config edit` opens the config without parsing it first, so it can be used to repair invalid TOML. Sync still prints human-readable process status and streams subprocess output to process logs.
 
 ## Error Handling
 
-Expected errors are mostly represented as `Result<_, String>` at function boundaries. Command handlers convert those results to messages and exit codes.
+Zig error unions carry failures through the config, prompt, and process helpers. The CLI turns those failures into diagnostics and exit codes.
 
 Current exit code conventions:
 
 * `0` for success.
 * `1` for config, external process, or command execution failures.
 * `2` for usage errors.
+* `130` for a canceled interactive prompt.
 * Sync returns the last non-zero downloader exit code if any target fails.
-
-## F# vs Rust Notes
-
-The old F# version leaned on small modules, discriminated unions, records, Argu, `System.Text.Json`, and .NET tasks. That made command flow concise and naturally expression-oriented.
-
-The Rust version uses explicit structs/enums, `clap` derive macros, `serde`, TOML persistence, and ownership-aware data flow. The tradeoff is more boilerplate, but the compiled binary has no .NET runtime dependency and config serialization is strongly tied to the Rust data model.
-
-## Future Layering Direction
-
-Possible deeper layering, if the code grows further:
-
-```text
-src/cli.rs
-src/config.rs
-src/domain.rs
-src/downloaders/yt_dlp.rs
-src/downloaders/podcast_dl.rs
-src/process.rs
-src/main.rs
-```
-
-That split should happen only when the code size or test surface justifies it. Until then, prefer keeping functions focused and avoiding broad abstractions.
 
 ## Future GUI Requirements To Preserve
 

@@ -2,27 +2,28 @@
 
 Archivist is a personal media archiving CLI for downloading and organizing media from YouTube-style sources and podcast feeds.
 
-The current implementation is a Rust/Cargo binary. It stores named targets in a TOML config file, shells out to external downloaders, and writes per-sync process logs.
+Archivist is a Zig executable that stores named targets in a TOML config file, runs external downloaders, and writes per-sync process logs. Existing Archivist TOML files work with the Zig build.
 
 ## Requirements
 
-* Rust stable toolchain
+* Zig 0.17.1
+* On macOS, the Command Line Tools SDK provides libedit. On Linux, install the GNU Readline development library for editable prompts. Build with `-Dline-editing=false` to use basic stdin prompts on either platform.
 * `yt-dlp` on `PATH` for YouTube, YouTube playlist, SoundCloud, and other yt-dlp-supported sources
 * `deno` on `PATH` for podcast targets, because podcast sync runs `deno x podcast-dl ...`
 
 ## Build
 
 ```bash
-cargo build
+zig build
 ```
 
-Run locally with:
+The executable is installed at `zig-out/bin/archivist`. Run it through the build with
 
 ```bash
-cargo run -- --help
+zig build run -- --help
 ```
 
-The executable reports version `0.5.0`.
+Run the test suite with `zig build test`. The executable reports version `1.1.0`.
 
 ## Configuration
 
@@ -89,7 +90,7 @@ Global options:
 
 ```bash
 archivist --json list
-archivist --quiet sync my-target
+archivist --verbose sync my-target
 archivist --config-file ./config.toml config show
 archivist --version
 ```
@@ -115,7 +116,7 @@ archivist remove my-podcast --delete-archive
 
 If `--label` is omitted, Archivist probes the first URL and prompts for a label with the detected label pre-filled for editing. YouTube labels are probed with `yt-dlp --dump-json`; podcast labels are probed with `deno x podcast-dl --info`. Interactive `add` pre-fills the output template prompt with the selected source's default template; leaving it unchanged stores no per-target override, while editing it stores `output_template` on the target. `add` prompts whether to store downloads in a target subdirectory unless `--subdir` is passed. When no `--url` is supplied, interactive add asks whether to add another URL to the target.
 
-`info <target>` prints downloader-provided info for a target. Podcast targets run `deno x podcast-dl --info --url <url>`. YouTube targets run `yt-dlp --print playlist:description <url>`.
+`info <target>` prints downloader-provided info for a target. Podcast targets run `deno x podcast-dl --info --url <url>`. YouTube targets run `yt-dlp -I 0 --print playlist:description --skip-download <url>`.
 
 When adding a YouTube URL ending in `/playlists`, Archivist asks whether to also add the base URL to capture videos not in a playlist. `--include-all` answers yes without prompting.
 
@@ -146,7 +147,7 @@ archivist config edit
 
 Passing no value to `yt_dlp_options`, `podcast_dl_options`, or `targets` clears that property. Directory properties require a value.
 
-`config edit` opens the config file in `$VISUAL` or `$EDITOR` if set. Otherwise, Archivist falls back to the platform text editor opener.
+`config edit` opens the config file in `$VISUAL` or `$EDITOR` if set. Otherwise, Archivist uses `open -t` on macOS, `xdg-open` on Linux, or Notepad on Windows.
 
 Recognized config property aliases include:
 
@@ -187,29 +188,24 @@ The latest sync log for each target is written beside that target's archive file
 
 Each sync replaces the previous `sync.log` for that target. During sync, downloader stdout and stderr are streamed into the log file as the subprocess runs. The terminal still shows the per-target summary after the subprocess exits.
 
-## F# vs Rust Approach
-
-The F# version used multiple small modules and immutable records to make the CLI flow explicit inside a .NET executable. JSON config came from `System.Text.Json`, CLI parsing came from Argu, and async process execution used .NET tasks.
-
-The Rust version uses a Cargo binary with `clap` for command parsing, `serde` for TOML and JSON output, and `std::process::Command` for downloader execution. The domain model is represented by Rust structs and enums with explicit ownership, and recoverable failures are handled with `Result`.
-
-The main behavior difference is configuration: Rust writes TOML at `config.toml` by default rather than JSON at `config.json`. JSON is still supported for CLI output via `--json`, but config persistence is TOML-first.
-
 ## Current Implementation
 
-The code is organized as a compact Rust project:
-
 ```text
-Cargo.toml          Package metadata and dependencies
-src/main.rs         CLI parser, prompts, rendering, and command handlers
-src/input.rs        Interactive input with readline editing and stdin fallback
-src/types.rs        Domain model and defaults
-src/config.rs       TOML config loading, saving, and config command helpers
-src/yt_dlp.rs       yt-dlp probing, playlist URL expansion, and sync arguments
-src/podcast_dl.rs   podcast-dl probing and sync arguments
-src/process.rs      Subprocess execution and streamed log writing
-src/paths.rs        Config, archive, and log path helpers
-src/util.rs         Small formatting and label helpers
+build.zig          Build, run, and test steps
+build.zig.zon      Package metadata and Zig version
+src/cli.zig        Command-line parsing
+src/help.zig       Command help text
+src/main.zig       Command handlers and output
+src/model.zig      Targets, source inference, and path helpers
+src/config.zig     TOML configuration and property commands
+src/toml.zig       TOML parsing and writing helpers
+src/input.zig      Interactive prompts and stdin fallback
+src/label.zig      Label sanitization
+src/download.zig   Downloader arguments and metadata
+src/process.zig    Subprocess execution and streamed logs
+src/context.zig    Command I/O and environment
 ```
 
-See [docs/architecture.md](docs/architecture.md) for architecture notes and future layering direction.
+The build includes the TOML parser and its license under `vendor/tomlc17`, pinned to commit `93f6a3eedeaeba594cd6b8831222e1e036823142`. [tomlc17 source](https://github.com/cktan/tomlc17/tree/93f6a3eedeaeba594cd6b8831222e1e036823142)
+
+See [docs/architecture.md](docs/architecture.md) for architecture notes.

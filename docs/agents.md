@@ -2,35 +2,24 @@
 
 ## Project
 
-Archivist is a Rust media archiving CLI.
+Archivist is a Zig media archiving CLI.
 
-The current repo is a Cargo binary crate. It uses `yt-dlp` for YouTube-style sources and `deno x podcast-dl` for podcast feeds.
+Build and test the executable with `zig build` and `zig build test`. It uses `yt-dlp` for YouTube-style sources and `deno x podcast-dl` for podcast feeds.
 
 ## Current Files
 
-```text
-Cargo.toml          Package metadata and dependencies
-src/main.rs         CLI parser, prompts, rendering, and command handlers
-src/input.rs        Interactive input with readline editing and stdin fallback
-src/types.rs        Domain model and defaults
-src/config.rs       TOML config loading, saving, and config command helpers
-src/yt_dlp.rs       yt-dlp probing, playlist URL expansion, and sync arguments
-src/podcast_dl.rs   podcast-dl probing and sync arguments
-src/process.rs      Subprocess execution and streamed log writing
-src/paths.rs        Config, archive, and log path helpers
-src/util.rs         Small formatting and label helpers
-```
+The [README](../README.md#current-implementation) describes the module layout.
 
 ## Important Design Rule
 
 Keep core behavior independent from the user interface where practical.
 
-`src/main.rs` contains orchestration and console rendering. Keep new business rules in focused modules where practical instead of parser cases or print-only code paths.
+`src/main.zig` contains orchestration and console rendering. Keep new business rules in focused modules where practical instead of parser cases or print-only code paths.
 
 ## Coding Style
 
-* Prefer clear Rust structs and enums.
-* Prefer `Result<T, String>` or specific error types for recoverable failures.
+* Prefer clear Zig structs and enums.
+* Use Zig error unions for recoverable failures.
 * Avoid panics for expected user/configuration errors.
 * Avoid adding heavy dependencies unless justified.
 * Keep process execution behind a focused helper.
@@ -58,8 +47,8 @@ Implemented global options:
 ```text
 --config-file, -c
 --json, -j
---quiet
---version, -v
+--verbose, -v
+--version
 ```
 
 `list` and `sync` with no target mean all targets. `list <name>` lists one target; `list --all` explicitly lists all targets. Human-readable `list` output starts with the configured default templates. `add` may prompt for URL, output template, label, YouTube playlist expansion, and subdirectory behavior when options are omitted. Interactive detected-label and output-template prompts are pre-filled for editing; unchanged output template text means no target override. `--url` may be supplied multiple times. In interactive mode, `add` asks whether to add another URL to the target. `--subdir` stores the target under a key-named subdirectory by setting `subdir = true`. `--include-all` adds the base URL for YouTube URLs ending in `/playlists` without prompting.
@@ -127,22 +116,6 @@ When adding podcast features:
 * Avoid assuming every episode has a clean title, date, duration, season, or episode number.
 * Prefer stable episode identity using GUID if Archivist later owns podcast state.
 * Fall back carefully to enclosure URL or another stable value.
-
-## Future Architecture
-
-Possible future layering, if the code grows further:
-
-```text
-src/cli.rs
-src/config.rs
-src/domain.rs
-src/downloaders/yt_dlp.rs
-src/downloaders/podcast_dl.rs
-src/process.rs
-src/main.rs
-```
-
-Do not force deeper layering prematurely. When the code grows enough to justify it, move behavior along the boundaries described in `docs/architecture.md`.
 
 ## Testing Expectations
 
