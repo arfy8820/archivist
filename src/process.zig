@@ -1,6 +1,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const Context = @import("context.zig");
+const filesystem = @import("filesystem.zig");
 const c = @import("c");
 
 pub const Result = struct {
@@ -93,7 +94,7 @@ fn timestampText(buffer: []u8, tm: [*c]const c.struct_tm, format: [:0]const u8) 
 
 pub fn logged(ctx: Context, argv: []const []const u8, log_path: []const u8, command_line: []const u8) !Result {
     const cwd = std.Io.Dir.cwd();
-    if (std.fs.path.dirname(log_path)) |parent| try cwd.createDirPath(ctx.io, parent);
+    if (std.fs.path.dirname(log_path)) |parent| try filesystem.ensureDirectory(cwd, ctx.io, parent);
     const file = try cwd.createFile(ctx.io, log_path, .{});
     defer file.close(ctx.io);
     var buffer: [8192]u8 = undefined;

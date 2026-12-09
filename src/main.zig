@@ -4,6 +4,7 @@ const cli_module = @import("cli.zig");
 const config_module = @import("config.zig");
 const Context = @import("context.zig");
 const download = @import("download.zig");
+const filesystem = @import("filesystem.zig");
 const Input = @import("input.zig").Input;
 const label_module = @import("label.zig");
 const model = @import("model.zig");
@@ -350,7 +351,7 @@ fn newlineIfMissing(text: []const u8) []const u8 {
 
 fn sync(ctx: Context, cli: Cli, config: Config, name: ?[]const u8) !u8 {
     for ([_][]const u8{ config.youtube_dir, config.podcast_dir }) |dir| {
-        ensureSyncDirectory(ctx, dir) catch |err| {
+        filesystem.ensureDirectory(.cwd(), ctx.io, dir) catch |err| {
             ctx.err("Failed to create directories under '{s}': {s}\n", .{ dir, @errorName(err) });
             return 1;
         };
@@ -368,11 +369,6 @@ fn sync(ctx: Context, cli: Cli, config: Config, name: ?[]const u8) !u8 {
         if (code != 0) final_code = code;
     }
     return final_code;
-}
-
-fn ensureSyncDirectory(ctx: Context, path: []const u8) !void {
-    try model.validatePath(path);
-    try std.Io.Dir.cwd().createDirPath(ctx.io, path);
 }
 
 fn syncTarget(ctx: Context, cli: Cli, config: Config, name: []const u8, target: Target) !u8 {
